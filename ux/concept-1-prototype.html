@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Rewards Tracker — Concept 1: The Curator</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:       #FAFAF9;
+    --sidebar:  #F2EFE9;
+    --surface:  #FFFFFF;
+    --border:   #E2DDD6;
+    --gold:     #92400E;
+    --gold-bg:  #FEF3C7;
+    --text:     #1C1917;
+    --muted:    #78716C;
+    --urgent:   #C2410C;
+    --urgent-bg:#FFF1EE;
+    --success:  #166534;
+    --success-bg:#DCFCE7;
+    --warn:     #B45309;
+    --warn-bg:  #FEF3C7;
+    /* category tokens */
+    --travel:   #1D4ED8; --travel-bg:  #DBEAFE;
+    --dining:   #B45309; --dining-bg:  #FEF3C7;
+    --entertain:#6D28D9; --entertain-bg:#F3E8FF;
+    --fitness:  #166534; --fitness-bg: #DCFCE7;
+    --hotel:    #BE123C; --hotel-bg:   #FFF1F2;
+    --shopping: #C2410C; --shopping-bg:#FFF7ED;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); font-family: 'Inter', sans-serif; color: var(--text); }
+  h1,h2,h3,h4,.serif { font-family: 'Playfair Display', serif; }
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24; vertical-align: middle; }
+
+  /* ── Screen switcher ── */
+  .switcher {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+    background: #1C1917; display: flex; gap: 2px; padding: 8px 12px;
+    align-items: center;
+  }
+  .switcher span { color: #A8A29E; font-size: 11px; font-family: Inter, sans-serif; margin-right: 8px; text-transform: uppercase; letter-spacing: .08em; }
+  .sw-btn {
+    background: transparent; border: 1px solid #44403C; color: #A8A29E;
+    padding: 4px 14px; border-radius: 20px; font-size: 11px; font-family: Inter, sans-serif;
+    cursor: pointer; transition: all .15s;
+  }
+  .sw-btn.active, .sw-btn:hover { background: var(--gold); border-color: var(--gold); color: #fff; }
+
+  .screen { display: none; margin-top: 38px; }
+  .screen.active { display: flex; }
+
+  /* ── Sidebar layout ── */
+  .app-shell { display: flex; min-height: calc(100vh - 38px); }
+  aside {
+    width: 240px; min-height: calc(100vh - 38px); background: var(--sidebar);
+    border-right: 1px solid var(--border); padding: 32px 20px;
+    display: flex; flex-direction: column; position: sticky; top: 38px;
+    flex-shrink: 0;
+  }
+  .logo { margin-bottom: 40px; }
+  .logo h1 { font-size: 20px; color: var(--text); line-height: 1.1; }
+  .logo p { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin-top: 2px; }
+  nav a {
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+    border-radius: 8px; color: var(--muted); font-size: 14px; text-decoration: none;
+    transition: all .15s; font-family: 'Playfair Display', serif;
+  }
+  nav a:hover { background: var(--border); color: var(--text); }
+  nav a.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  nav a .material-symbols-outlined { font-size: 18px; }
+  .user-chip {
+    margin-top: auto; display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--gold); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 600; }
+  .user-chip .name { font-size: 13px; font-weight: 500; }
+  .user-chip .tier { font-size: 11px; color: var(--muted); }
+
+  /* ── Main content ── */
+  main { flex: 1; padding: 40px 48px; max-width: 1100px; overflow-x: hidden; }
+
+  /* ── Top bar ── */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 40px;
+  }
+  .topbar-search {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 14px; width: 280px;
+  }
+  .topbar-search input { border: none; outline: none; background: transparent; font-size: 13px; color: var(--text); width: 100%; }
+  .topbar-search .material-symbols-outlined { font-size: 16px; color: var(--muted); }
+  .topbar-actions { display: flex; align-items: center; gap: 20px; }
+  .topbar-actions button { background: none; border: none; cursor: pointer; color: var(--muted); display: flex; }
+  .topbar-actions button:hover { color: var(--text); }
+
+  /* ── Section header ── */
+  .section-header {
+    display: flex; align-items: baseline; gap: 16px; margin-bottom: 24px;
+  }
+  .section-header h2 { font-size: 28px; }
+  .section-header .line { flex: 1; height: 1px; background: var(--border); }
+  .section-header a { font-size: 12px; color: var(--gold); text-decoration: none; white-space: nowrap; border-bottom: 1px solid transparent; }
+  .section-header a:hover { border-color: var(--gold); }
+
+  /* ── Hero bento ── */
+  .bento { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 48px; }
+  .bento-wide { grid-column: span 2; }
+  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .bento-wide { grid-column: span 1; } }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 28px;
+  }
+  .card-dark { background: var(--text); color: #fff; border-color: var(--text); }
+  .card-gold { background: var(--gold); color: #fff; border-color: var(--gold); }
+
+  /* ── Ring chart ── */
+  .ring-wrap { position: relative; width: 180px; height: 180px; margin: 0 auto 20px; }
+  .ring-wrap svg { transform: rotate(-90deg); }
+  .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .ring-center .label { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .ring-center .amount { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; color: var(--text); }
+  .ring-center .sub { font-size: 11px; color: var(--muted); }
+
+  /* ── Greeting ── */
+  .greeting { margin-bottom: 36px; }
+  .greeting h2 { font-size: 36px; line-height: 1.1; margin-bottom: 6px; }
+  .greeting p { font-size: 15px; color: var(--muted); max-width: 520px; }
+
+  /* ── Stats row ── */
+  .stats-row { display: flex; gap: 12px; }
+  .stat { flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .stat .label { font-size: 10px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 4px; }
+  .stat .value { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 600; }
+  .stat .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Expiring chips ── */
+  .chip-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 48px; }
+  .benefit-chip {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 16px; min-width: 220px; cursor: pointer; transition: all .15s;
+  }
+  .benefit-chip:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); transform: translateY(-1px); }
+  .chip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .chip-info .name { font-size: 13px; font-weight: 500; }
+  .chip-info .card-name { font-size: 11px; color: var(--muted); }
+  .chip-badge {
+    margin-left: auto; font-size: 10px; font-weight: 600; padding: 3px 8px;
+    border-radius: 20px; white-space: nowrap;
+  }
+  .urgent-badge { background: var(--urgent-bg); color: var(--urgent); }
+  .warn-badge   { background: var(--warn-bg);   color: var(--warn); }
+  .ok-badge     { background: var(--success-bg); color: var(--success); }
+
+  /* ── Wallet cards ── */
+  .wallet-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; margin-bottom: 48px; }
+  @media (max-width: 900px) { .wallet-grid { grid-template-columns: repeat(2,1fr); } }
+  .wallet-card {
+    border-radius: 14px; padding: 22px; min-height: 140px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    cursor: pointer; transition: transform .15s;
+  }
+  .wallet-card:hover { transform: translateY(-2px); }
+  .wc-platinum { background: linear-gradient(135deg, #2D2D2D 0%, #5A5A5A 50%, #3A3A3A 100%); color: #E8E8E8; }
+  .wc-sapphire  { background: linear-gradient(135deg, #0F2B5B 0%, #1D4ED8 100%); color: #fff; }
+  .wc-gold      { background: linear-gradient(135deg, #92400E 0%, #D97706 60%, #FCD34D 100%); color: #fff; }
+  .wc-venture   { background: linear-gradient(135deg, #1E293B 0%, #334155 100%); color: #fff; }
+  .wc-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .wc-top .material-symbols-outlined { font-size: 20px; opacity: .7; }
+  .wc-name { font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 600; }
+  .wc-last4 { font-size: 11px; opacity: .7; margin-top: 2px; }
+  .wc-meta { display: flex; gap: 12px; }
+  .wc-badge { font-size: 10px; background: rgba(255,255,255,.15); padding: 2px 8px; border-radius: 20px; }
+
+  /* ── Category pills ── */
+  .cat-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 20px;
+  }
+  .cat-travel      { background: var(--travel-bg);    color: var(--travel); }
+  .cat-dining      { background: var(--dining-bg);    color: var(--dining); }
+  .cat-entertain   { background: var(--entertain-bg); color: var(--entertain); }
+  .cat-fitness     { background: var(--fitness-bg);   color: var(--fitness); }
+  .cat-hotel       { background: var(--hotel-bg);     color: var(--hotel); }
+  .cat-shopping    { background: var(--shopping-bg);  color: var(--shopping); }
+
+  /* ── Quote block ── */
+  .quote-block {
+    border-left: 2px solid var(--gold); padding: 16px 0 16px 28px;
+    margin: 48px 0;
+  }
+  .quote-block p { font-family: 'Playfair Display', serif; font-size: 22px; font-style: italic; line-height: 1.5; color: var(--text); }
+  .quote-block cite { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-top: 8px; display: block; }
+
+  /* ── AI curator note ── */
+  .curator-note {
+    background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 12px; padding: 16px 20px;
+    display: flex; gap: 14px; align-items: flex-start;
+  }
+  .curator-note .icon { color: var(--gold); flex-shrink: 0; }
+  .curator-note .title { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--gold); font-weight: 600; margin-bottom: 4px; }
+  .curator-note p { font-size: 13px; color: #78350F; line-height: 1.5; }
+
+  /* ── Calendar screen ── */
+  .cal-shell { display: flex; gap: 0; width: 100%; }
+  .cal-main { flex: 1; padding: 40px 40px 40px 48px; }
+  .cal-side { width: 320px; border-left: 1px solid var(--border); background: var(--surface); padding: 32px 24px; min-height: calc(100vh - 38px); }
+
+  .cal-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 32px; }
+  .cal-day-header { background: var(--sidebar); padding: 10px 0; text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .cal-day {
+    background: var(--surface); padding: 10px 8px 8px; min-height: 72px;
+    cursor: pointer; transition: background .1s;
+  }
+  .cal-day:hover { background: var(--bg); }
+  .cal-day.today { background: var(--gold-bg); }
+  .cal-day.selected { background: var(--text); }
+  .cal-day.selected .day-num { color: #fff; }
+  .cal-day.other-month .day-num { color: #C8C5BF; }
+  .day-num { font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+  .day-dots { display: flex; gap: 3px; flex-wrap: wrap; }
+  .day-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  /* Detail panel */
+  .detail-label { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 16px; }
+  .detail-title { font-family: 'Playfair Display', serif; font-size: 22px; margin-bottom: 20px; }
+  .benefit-row {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px; margin-bottom: 12px;
+  }
+  .benefit-row-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+  .benefit-row .bname { font-size: 14px; font-weight: 500; }
+  .benefit-row .bcard { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .benefit-row .bval { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 600; color: var(--gold); }
+  .status-badge { font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 20px; }
+  .status-active { background: #DCFCE7; color: #166534; }
+  .status-used   { background: #F1F5F9; color: #475569; }
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+  .btn-sm {
+    flex: 1; padding: 7px 0; border-radius: 7px; font-size: 12px; font-weight: 500;
+    cursor: pointer; border: 1px solid; transition: all .15s; text-align: center;
+  }
+  .btn-primary { background: var(--text); color: #fff; border-color: var(--text); }
+  .btn-ghost   { background: transparent; color: var(--muted); border-color: var(--border); }
+  .btn-primary:hover { background: #44403C; }
+  .btn-ghost:hover   { border-color: var(--text); color: var(--text); }
+
+  /* ── Cards screen ── */
+  .portfolio-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
+  @media (max-width: 900px) { .portfolio-grid { grid-template-columns: 1fr; } }
+  .portfolio-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    overflow: hidden; cursor: pointer; transition: box-shadow .2s, transform .15s;
+  }
+  .portfolio-card:hover { box-shadow: 0 8px 32px rgba(0,0,0,.1); transform: translateY(-2px); }
+  .pc-banner { height: 100px; display: flex; align-items: flex-end; padding: 16px; position: relative; }
+  .pc-banner-platinum { background: linear-gradient(135deg, #2D2D2D, #5A5A5A, #3A3A3A); }
+  .pc-banner-sapphire  { background: linear-gradient(135deg, #0F2B5B, #1D4ED8); }
+  .pc-banner-gold      { background: linear-gradient(135deg, #92400E, #D97706, #FCD34D); }
+  .pc-card-name { font-family: 'Playfair Display', serif; font-size: 18px; color: #fff; font-weight: 600; }
+  .pc-card-last { font-size: 11px; color: rgba(255,255,255,.6); }
+  .pc-body { padding: 20px; }
+  .pc-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 16px; }
+  .pc-stat { padding: 12px; text-align: center; border-right: 1px solid var(--border); }
+  .pc-stat:last-child { border-right: none; }
+  .pc-stat .v { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 600; }
+  .pc-stat .l { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
+  .pc-benefits { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .pc-btn {
+    width: 100%; padding: 9px; border: 1px solid var(--border); border-radius: 8px;
+    background: transparent; font-size: 13px; cursor: pointer; transition: all .15s;
+    font-family: 'Playfair Display', serif;
+  }
+  .pc-btn:hover { background: var(--text); color: #fff; border-color: var(--text); }
+
+  /* ── Benefit detail screen ── */
+  .detail-screen { max-width: 760px; margin: 0 auto; padding: 40px 48px; }
+  .back-link { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); text-decoration: none; margin-bottom: 32px; }
+  .back-link:hover { color: var(--text); }
+  .bd-status-bar { border-radius: 10px; padding: 12px 20px; margin-bottom: 28px; display: flex; align-items: center; gap: 10px; }
+  .bd-active  { background: var(--success-bg); color: var(--success); }
+  .bd-snoozed { background: var(--warn-bg);    color: var(--warn); }
+  .bd-used    { background: #F1F5F9;            color: #475569; }
+  .bd-hero { margin-bottom: 32px; }
+  .bd-hero .label { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin-bottom: 4px; }
+  .bd-hero .amount { font-family: 'Playfair Display', serif; font-size: 52px; font-weight: 700; color: var(--text); line-height: 1; }
+  .bd-hero .desc { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  .detail-rows { margin-bottom: 28px; }
+  .detail-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-row .dr-label { font-size: 13px; color: var(--muted); }
+  .detail-row .dr-value { font-size: 13px; font-weight: 500; }
+  .action-buttons { display: flex; gap: 12px; }
+  .action-btn {
+    flex: 1; padding: 14px; border-radius: 10px; font-size: 14px; font-weight: 500;
+    cursor: pointer; border: 1px solid; transition: all .15s; text-align: center;
+    font-family: 'Playfair Display', serif;
+  }
+  .action-primary { background: var(--text); color: #fff; border-color: var(--text); }
+  .action-primary:hover { background: #44403C; }
+  .action-ghost { background: transparent; color: var(--muted); border-color: var(--border); }
+  .action-ghost:hover { border-color: var(--text); color: var(--text); }
+
+  /* ── Add card screen ── */
+  .add-card-layout { display: grid; grid-template-columns: 1fr 360px; gap: 32px; }
+  @media (max-width: 900px) { .add-card-layout { grid-template-columns: 1fr; } }
+  .search-bar {
+    display: flex; align-items: center; gap: 10px;
+    border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px;
+    background: var(--surface); margin-bottom: 28px;
+  }
+  .search-bar input { flex: 1; border: none; outline: none; font-size: 14px; background: transparent; }
+  .filter-pills { display: flex; gap: 8px; margin-bottom: 24px; }
+  .filter-pill {
+    padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 500;
+    border: 1px solid var(--border); cursor: pointer; transition: all .15s;
+  }
+  .filter-pill.active { background: var(--text); color: #fff; border-color: var(--text); }
+  .filter-pill:not(.active):hover { border-color: var(--text); }
+  .card-catalog { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .catalog-item {
+    border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    cursor: pointer; transition: all .15s; background: var(--surface);
+  }
+  .catalog-item:hover { border-color: var(--gold); box-shadow: 0 4px 16px rgba(161,98,7,.1); }
+  .catalog-item.selected { border-color: var(--gold); border-width: 2px; }
+  .ci-banner { height: 72px; display: flex; align-items: center; padding: 0 16px; }
+  .ci-body { padding: 12px 14px; }
+  .ci-name { font-size: 14px; font-weight: 600; font-family: 'Playfair Display', serif; }
+  .ci-fee { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .spec-form { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; }
+  .spec-form h3 { font-size: 18px; margin-bottom: 20px; }
+  .form-field { margin-bottom: 18px; }
+  .form-field label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 6px; }
+  .form-field input, .form-field select {
+    width: 100%; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    font-size: 14px; background: var(--bg); outline: none; transition: border-color .15s;
+  }
+  .form-field input:focus, .form-field select:focus { border-color: var(--gold); }
+  .save-btn {
+    width: 100%; padding: 13px; background: var(--text); color: #fff;
+    border: none; border-radius: 10px; font-size: 15px; cursor: pointer;
+    font-family: 'Playfair Display', serif; transition: background .15s;
+  }
+  .save-btn:hover { background: #44403C; }
+  .benefit-list-preview { margin-top: 20px; }
+  .benefit-freq-group { margin-bottom: 16px; }
+  .freq-label { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 8px; font-weight: 600; }
+  .benefit-item-small { display: flex; justify-content: space-between; padding: 8px 12px; border-radius: 7px; background: var(--bg); margin-bottom: 4px; font-size: 13px; }
+  .benefit-item-small .bval-small { color: var(--gold); font-weight: 500; }
+</style>
+</head>
+<body>
+
+<!-- Screen Switcher -->
+<div class="switcher">
+  <span>Concept 1 — The Curator</span>
+  <span style="color:#57534E;margin-right:4px;font-size:10px;">DESKTOP</span>
+  <button class="sw-btn active" onclick="showScreen('dashboard')">Dashboard</button>
+  <button class="sw-btn" onclick="showScreen('calendar')">Calendar</button>
+  <button class="sw-btn" onclick="showScreen('cards')">My Cards</button>
+  <button class="sw-btn" onclick="showScreen('benefit-detail')">Benefit Detail</button>
+  <button class="sw-btn" onclick="showScreen('add-card')">Add Card</button>
+  <span style="color:#57534E;margin-left:12px;margin-right:4px;font-size:10px;">MOBILE</span>
+  <button class="sw-btn" onclick="showScreen('mobile-dashboard')">Dashboard</button>
+  <button class="sw-btn" onclick="showScreen('mobile-calendar')">Calendar</button>
+  <button class="sw-btn" onclick="showScreen('mobile-benefit')">Benefit</button>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN 1: DASHBOARD
+══════════════════════════════════════════════ -->
+<div id="screen-dashboard" class="screen active">
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside>
+      <div class="logo">
+        <h1>Rewards<br>Tracker</h1>
+        <p>The Editorial Curator</p>
+      </div>
+      <nav>
+        <a href="#" class="active">
+          <span class="material-symbols-outlined">dashboard</span>Dashboard
+        </a>
+        <a href="#" onclick="showScreen('cards');return false;">
+          <span class="material-symbols-outlined">credit_card</span>My Cards
+        </a>
+        <a href="#" onclick="showScreen('calendar');return false;">
+          <span class="material-symbols-outlined">calendar_today</span>Calendar
+        </a>
+        <a href="#">
+          <span class="material-symbols-outlined">support_agent</span>Concierge
+        </a>
+      </nav>
+      <div class="user-chip">
+        <div class="avatar">Z</div>
+        <div>
+          <div class="name">Zubair</div>
+          <div class="tier">Elite Member</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main>
+      <!-- Top bar -->
+      <div class="topbar">
+        <div class="topbar-search">
+          <span class="material-symbols-outlined">search</span>
+          <input placeholder="Search benefits, cards…" type="text"/>
+        </div>
+        <div class="topbar-actions">
+          <button><span class="material-symbols-outlined">notifications</span></button>
+          <button><span class="material-symbols-outlined">settings</span></button>
+        </div>
+      </div>
+
+      <!-- Greeting -->
+      <div class="greeting">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:10px;">Member Dashboard · Good afternoon, Zubair</div>
+        <h2 style="font-size:42px;line-height:1.05;margin-bottom:12px;"><em>A legacy of<br>refined<br>accumulation.</em></h2>
+        <p>Two benefits are approaching expiration. Your portfolio has captured 74% of annual value this year.</p>
+      </div>
+
+      <!-- Bento: 3-column desktop -->
+      <div style="display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:20px;margin-bottom:40px;">
+
+        <!-- Col 1: Portfolio Health -->
+        <div class="card" style="display:flex;flex-direction:column;align-items:center;padding:28px 20px;gap:16px;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);align-self:flex-start;">Portfolio Health</div>
+          <div class="ring-wrap">
+            <svg width="180" height="180" viewBox="0 0 180 180">
+              <circle cx="90" cy="90" r="72" fill="none" stroke="#E2DDD6" stroke-width="14"/>
+              <circle cx="90" cy="90" r="72" fill="none" stroke="#1D4ED8" stroke-width="14"
+                stroke-dasharray="135.7 452.4" stroke-dashoffset="0" stroke-linecap="round" opacity=".85"/>
+              <circle cx="90" cy="90" r="72" fill="none" stroke="#B45309" stroke-width="14"
+                stroke-dasharray="99.5 452.4" stroke-dashoffset="-135.7" stroke-linecap="round" opacity=".85"/>
+              <circle cx="90" cy="90" r="72" fill="none" stroke="#166534" stroke-width="14"
+                stroke-dasharray="54.3 452.4" stroke-dashoffset="-235.2" stroke-linecap="round" opacity=".85"/>
+              <circle cx="90" cy="90" r="72" fill="none" stroke="#6D28D9" stroke-width="14"
+                stroke-dasharray="45.2 452.4" stroke-dashoffset="-289.5" stroke-linecap="round" opacity=".85"/>
+              <circle cx="90" cy="90" r="72" fill="none" stroke="#E2DDD6" stroke-width="14"
+                stroke-dasharray="117.6 452.4" stroke-dashoffset="-334.7" stroke-linecap="round" opacity=".5"/>
+            </svg>
+            <div class="ring-center">
+              <div class="label">Captured</div>
+              <div class="amount">$9,840</div>
+              <div class="sub">of $13,200 / yr</div>
+            </div>
+          </div>
+          <div style="width:100%;display:flex;flex-direction:column;gap:8px;font-size:13px;">
+            <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);"><span style="color:var(--muted);">Active Cards</span><span style="font-weight:500;">3</span></div>
+            <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);"><span style="color:var(--muted);">Benefits Tracked</span><span style="font-weight:500;">18</span></div>
+            <div style="display:flex;justify-content:space-between;padding:6px 0;"><span style="color:var(--muted);">Annual Savings</span><span style="font-weight:500;color:var(--gold);">$9,840</span></div>
+          </div>
+          <div style="border-left:2px solid var(--gold);padding:8px 0 8px 14px;align-self:flex-start;">
+            <p style="font-family:'Playfair Display',serif;font-size:13px;font-style:italic;line-height:1.5;color:var(--text);">"True luxury is not in having much, but in having exactly what you need at the moment you need it most."</p>
+          </div>
+        </div>
+
+        <!-- Col 2: Expiring Soon -->
+        <div class="card" style="padding:28px 24px;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:20px;">
+            <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);">Expiring Soon</div>
+            <a href="#" style="font-size:11px;color:var(--gold);text-decoration:none;">View All Calendar →</a>
+          </div>
+          <!-- Benefit rows with left border accent -->
+          <div style="border-left:3px solid var(--urgent);padding-left:16px;margin-bottom:20px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;">
+              <span style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);">Amex Platinum</span>
+              <span style="background:var(--urgent);color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:3px;letter-spacing:.04em;">EXPIRES IN 3 DAYS</span>
+            </div>
+            <div style="font-family:'Playfair Display',serif;font-size:16px;font-weight:600;margin-bottom:2px;">Uber Cash ($15)</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Monthly reset — use before Oct 31</div>
+            <div style="display:flex;gap:8px;">
+              <button style="background:var(--text);color:#fff;border:none;padding:7px 14px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;letter-spacing:.04em;">MARK AS USED</button>
+              <button style="background:transparent;color:var(--urgent);border:1px solid var(--urgent);padding:7px 14px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;letter-spacing:.04em;">SNOOZE</button>
+            </div>
+          </div>
+          <div style="border-left:3px solid var(--warn);padding-left:16px;margin-bottom:20px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;">
+              <span style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);">Chase Sapphire Res.</span>
+              <span style="background:var(--warn-bg);color:var(--warn);font-size:10px;font-weight:700;padding:2px 8px;border-radius:3px;letter-spacing:.04em;">EXPIRES IN 18 DAYS</span>
+            </div>
+            <div style="font-family:'Playfair Display',serif;font-size:16px;font-weight:600;margin-bottom:2px;">DoorDash Credit ($5)</div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Monthly renewal</div>
+            <div style="display:flex;gap:8px;">
+              <button style="background:var(--text);color:#fff;border:none;padding:7px 14px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;letter-spacing:.04em;">MARK AS USED</button>
+              <button style="background:transparent;color:var(--muted);border:1px solid var(--border);padding:7px 14px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;letter-spacing:.04em;">SNOOZE</button>
+            </div>
+          </div>
+          <div style="border-left:3px solid var(--border);padding-left:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;">
+              <span style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);">Amex Platinum</span>
+              <span style="background:var(--success-bg);color:var(--success);font-size:10px;font-weight:700;padding:2px 8px;border-radius:3px;letter-spacing:.04em;">42 DAYS</span>
+            </div>
+            <div style="font-family:'Playfair Display',serif;font-size:16px;font-weight:600;margin-bottom:2px;">Saks Fifth Avenue ($50)</div>
+            <div style="font-size:12px;color:var(--muted);">Semi-annual reset</div>
+          </div>
+        </div>
+
+        <!-- Col 3: Curator's Insight -->
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div style="background:var(--text);border-radius:14px;padding:24px;color:#fff;">
+            <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.5);margin-bottom:12px;">The Curator's Insight</div>
+            <h3 style="font-family:'Playfair Display',serif;font-size:20px;font-style:italic;line-height:1.3;margin-bottom:10px;">Maximising Your December Window</h3>
+            <p style="font-size:12px;color:rgba(255,255,255,.7);line-height:1.6;margin-bottom:14px;">Your Chase travel credit resets Jan 1. Book a hotel stay before Dec 31 to capture the full $300 before it expires.</p>
+            <button style="background:var(--gold);color:#fff;border:none;padding:8px 16px;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:.06em;width:100%;">EXECUTE STRATEGY</button>
+          </div>
+          <div class="card" style="padding:20px;">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">
+              <span class="material-symbols-outlined" style="font-size:14px;color:var(--gold);">auto_awesome</span>
+              <span style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);font-weight:600;">Intelligence Update</span>
+            </div>
+            <p style="font-size:13px;color:var(--text);line-height:1.6;">Based on your spending, shifting your Uber Cash to an Uber Eats order this week will avoid the monthly reset loss.</p>
+          </div>
+          <div class="card" style="padding:20px;">
+            <div style="font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:10px;">Monthly Yield</div>
+            <div style="font-family:'Playfair Display',serif;font-size:28px;font-weight:700;color:var(--gold);">+$842</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">Passive benefit accumulation this month</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Expiring Soon -->
+      <div class="section-header">
+        <h2>Expiring Soon</h2>
+        <div class="line"></div>
+        <a href="#">View Calendar →</a>
+      </div>
+      <div class="chip-row" style="margin-bottom:40px;">
+        <div class="benefit-chip" onclick="showScreen('benefit-detail')">
+          <div class="chip-dot" style="background:var(--travel)"></div>
+          <div class="chip-info">
+            <div class="name">Uber Cash Credit</div>
+            <div class="card-name">Amex Platinum · $15</div>
+          </div>
+          <span class="chip-badge urgent-badge">3d</span>
+        </div>
+        <div class="benefit-chip">
+          <div class="chip-dot" style="background:var(--dining)"></div>
+          <div class="chip-info">
+            <div class="name">DoorDash Credit</div>
+            <div class="card-name">Chase Sapphire · $5</div>
+          </div>
+          <span class="chip-badge warn-badge">18d</span>
+        </div>
+        <div class="benefit-chip">
+          <div class="chip-dot" style="background:var(--hotel)"></div>
+          <div class="chip-info">
+            <div class="name">Saks Fifth Avenue</div>
+            <div class="card-name">Amex Platinum · $50</div>
+          </div>
+          <span class="chip-badge warn-badge">42d</span>
+        </div>
+        <div class="benefit-chip">
+          <div class="chip-dot" style="background:var(--fitness)"></div>
+          <div class="chip-info">
+            <div class="name">Equinox Credit</div>
+            <div class="card-name">Amex Platinum · $300</div>
+          </div>
+          <span class="chip-badge ok-badge">60d</span>
+        </div>
+      </div>
+
+      <!-- My Wallet -->
+      <div class="section-header">
+        <h2>My Wallet</h2>
+        <div class="line"></div>
+        <a href="#" onclick="showScreen('add-card');return false;">+ Add Card</a>
+      </div>
+      <div class="wallet-grid">
+        <div class="wallet-card wc-platinum">
+          <div class="wc-top">
+            <span class="material-symbols-outlined">credit_card</span>
+            <span style="font-size:11px;opacity:.6">·· 1007</span>
+          </div>
+          <div>
+            <div class="wc-name">Amex Platinum</div>
+            <div class="wc-last4">American Express · $695/yr</div>
+            <div class="wc-meta" style="margin-top:8px;">
+              <span class="wc-badge">9 benefits</span>
+              <span class="wc-badge">$5,400 value</span>
+            </div>
+          </div>
+        </div>
+        <div class="wallet-card wc-sapphire">
+          <div class="wc-top">
+            <span class="material-symbols-outlined">credit_card</span>
+            <span style="font-size:11px;opacity:.6">·· 4521</span>
+          </div>
+          <div>
+            <div class="wc-name">Chase Sapphire Reserve</div>
+            <div class="wc-last4">Chase · $550/yr</div>
+            <div class="wc-meta" style="margin-top:8px;">
+              <span class="wc-badge">5 benefits</span>
+              <span class="wc-badge">$1,500 value</span>
+            </div>
+          </div>
+        </div>
+        <div class="wallet-card wc-gold">
+          <div class="wc-top">
+            <span class="material-symbols-outlined">credit_card</span>
+            <span style="font-size:11px;opacity:.6">·· 8832</span>
+          </div>
+          <div>
+            <div class="wc-name">Amex Gold</div>
+            <div class="wc-last4">American Express · $250/yr</div>
+            <div class="wc-meta" style="margin-top:8px;">
+              <span class="wc-badge">4 benefits</span>
+              <span class="wc-badge">$480 value</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quote -->
+      <div class="quote-block">
+        <p>"True wealth is the ability to ignore the trivial and focus on the experiences that enrich the soul."</p>
+        <cite>— The Editorial Curator</cite>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN 2: CALENDAR
+══════════════════════════════════════════════ -->
+<div id="screen-calendar" class="screen">
+  <div class="app-shell">
+    <aside>
+      <div class="logo"><h1>Rewards<br>Tracker</h1><p>The Editorial Curator</p></div>
+      <nav>
+        <a href="#" onclick="showScreen('dashboard');return false;"><span class="material-symbols-outlined">dashboard</span>Dashboard</a>
+        <a href="#" onclick="showScreen('cards');return false;"><span class="material-symbols-outlined">credit_card</span>My Cards</a>
+        <a href="#" class="active"><span class="material-symbols-outlined">calendar_today</span>Calendar</a>
+        <a href="#"><span class="material-symbols-outlined">support_agent</span>Concierge</a>
+      </nav>
+      <div class="user-chip"><div class="avatar">Z</div><div><div class="name">Zubair</div><div class="tier">Elite Member</div></div></div>
+    </aside>
+
+    <div class="cal-shell" style="flex:1;">
+      <div class="cal-main">
+        <div style="display:flex;align-items:baseline;gap:16px;margin-bottom:8px;">
+          <h2 style="font-size:40px;">October 2025</h2>
+          <div style="display:flex;gap:8px;">
+            <button style="background:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:18px;">‹</button>
+            <button style="background:none;border:1px solid var(--border);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:18px;">›</button>
+          </div>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:28px;">Your curated benefits schedule.</p>
+
+        <!-- Legend -->
+        <div style="display:flex;gap:16px;margin-bottom:20px;">
+          <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);">
+            <span style="width:8px;height:8px;border-radius:50%;background:var(--travel);display:inline-block;"></span>Travel
+          </span>
+          <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);">
+            <span style="width:8px;height:8px;border-radius:50%;background:var(--dining);display:inline-block;"></span>Dining
+          </span>
+          <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);">
+            <span style="width:8px;height:8px;border-radius:50%;background:var(--fitness);display:inline-block;"></span>Fitness
+          </span>
+          <span style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);">
+            <span style="width:8px;height:8px;border-radius:50%;background:var(--success);display:inline-block;"></span>Used
+          </span>
+        </div>
+
+        <!-- Calendar grid -->
+        <div class="cal-grid">
+          <div class="cal-day-header">Sun</div><div class="cal-day-header">Mon</div><div class="cal-day-header">Tue</div>
+          <div class="cal-day-header">Wed</div><div class="cal-day-header">Thu</div><div class="cal-day-header">Fri</div><div class="cal-day-header">Sat</div>
+          <!-- Row 1 -->
+          <div class="cal-day other-month"><div class="day-num">28</div></div>
+          <div class="cal-day other-month"><div class="day-num">29</div></div>
+          <div class="cal-day other-month"><div class="day-num">30</div></div>
+          <div class="cal-day"><div class="day-num">1</div></div>
+          <div class="cal-day"><div class="day-num">2</div></div>
+          <div class="cal-day"><div class="day-num">3</div><div class="day-dots"><span class="day-dot" style="background:var(--dining)"></span></div></div>
+          <div class="cal-day"><div class="day-num">4</div></div>
+          <!-- Row 2 -->
+          <div class="cal-day"><div class="day-num">5</div></div>
+          <div class="cal-day"><div class="day-num">6</div></div>
+          <div class="cal-day"><div class="day-num">7</div><div class="day-dots"><span class="day-dot" style="background:var(--travel)"></span></div></div>
+          <div class="cal-day"><div class="day-num">8</div></div>
+          <div class="cal-day today"><div class="day-num" style="color:var(--gold);font-weight:700;">9</div><div class="day-dots"><span class="day-dot" style="background:var(--travel)"></span><span class="day-dot" style="background:var(--dining)"></span></div></div>
+          <div class="cal-day"><div class="day-num">10</div></div>
+          <div class="cal-day"><div class="day-num">11</div><div class="day-dots"><span class="day-dot" style="background:var(--fitness)"></span></div></div>
+          <!-- Row 3 -->
+          <div class="cal-day selected"><div class="day-num">12</div><div class="day-dots"><span class="day-dot" style="background:var(--travel);opacity:.6"></span><span class="day-dot" style="background:var(--dining);opacity:.6"></span></div></div>
+          <div class="cal-day"><div class="day-num">13</div></div>
+          <div class="cal-day"><div class="day-num">14</div><div class="day-dots"><span class="day-dot" style="background:var(--success)"></span></div></div>
+          <div class="cal-day"><div class="day-num">15</div></div>
+          <div class="cal-day"><div class="day-num">16</div><div class="day-dots"><span class="day-dot" style="background:var(--hotel)"></span></div></div>
+          <div class="cal-day"><div class="day-num">17</div></div>
+          <div class="cal-day"><div class="day-num">18</div></div>
+          <!-- Row 4 -->
+          <div class="cal-day"><div class="day-num">19</div></div>
+          <div class="cal-day"><div class="day-num">20</div><div class="day-dots"><span class="day-dot" style="background:var(--travel)"></span></div></div>
+          <div class="cal-day"><div class="day-num">21</div></div>
+          <div class="cal-day"><div class="day-num">22</div><div class="day-dots"><span class="day-dot" style="background:var(--dining)"></span><span class="day-dot" style="background:var(--fitness)"></span></div></div>
+          <div class="cal-day"><div class="day-num">23</div></div>
+          <div class="cal-day"><div class="day-num">24</div></div>
+          <div class="cal-day"><div class="day-num">25</div><div class="day-dots"><span class="day-dot" style="background:var(--entertain)"></span></div></div>
+          <!-- Row 5 -->
+          <div class="cal-day"><div class="day-num">26</div></div>
+          <div class="cal-day"><div class="day-num">27</div></div>
+          <div class="cal-day"><div class="day-num">28</div><div class="day-dots"><span class="day-dot" style="background:var(--travel)"></span></div></div>
+          <div class="cal-day"><div class="day-num">29</div></div>
+          <div class="cal-day"><div class="day-num">30</div><div class="day-dots"><span class="day-dot" style="background:var(--dining)"></span></div></div>
+          <div class="cal-day"><div class="day-num">31</div></div>
+          <div class="cal-day other-month"><div class="day-num">1</div></div>
+        </div>
+
+        <div class="curator-note">
+          <span class="material-symbols-outlined icon">auto_awesome</span>
+          <div>
+            <div class="title">Curator's Note</div>
+            <p>Oct 31 is your Uber Cash deadline. Your DoorDash credit also resets — consider using both during the same outing for maximum value.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Side panel: day detail -->
+      <div class="cal-side">
+        <div class="detail-label">Selected Date</div>
+        <div class="detail-title">Sunday, Oct 12</div>
+
+        <div class="benefit-row">
+          <div class="benefit-row-top">
+            <div>
+              <span class="cat-pill cat-travel" style="margin-bottom:6px;display:inline-flex;">Travel</span>
+              <div class="bname">Uber Cash Benefit</div>
+              <div class="bcard">Amex Gold · Monthly Credit</div>
+            </div>
+            <div class="bval">$15</div>
+          </div>
+          <span class="status-badge status-active">Active</span>
+          <div class="btn-row">
+            <button class="btn-sm btn-primary">Mark as Used</button>
+            <button class="btn-sm btn-ghost">Snooze</button>
+          </div>
+        </div>
+
+        <div class="benefit-row">
+          <div class="benefit-row-top">
+            <div>
+              <span class="cat-pill cat-dining" style="margin-bottom:6px;display:inline-flex;">Dining</span>
+              <div class="bname">DoorDash Credit</div>
+              <div class="bcard">Chase Sapphire Reserve · Monthly</div>
+            </div>
+            <div class="bval">$5</div>
+          </div>
+          <span class="status-badge" style="background:var(--warn-bg);color:var(--warn);">Half Used</span>
+          <div class="btn-row">
+            <button class="btn-sm btn-primary">Mark as Used</button>
+            <button class="btn-sm btn-ghost">Snooze</button>
+          </div>
+        </div>
+
+        <div style="margin-top:24px;">
+          <div class="detail-label">Coming Up</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px solid var(--border);">
+              <span>Lyft Pink Credit</span><span style="color:var(--muted);">Oct 16</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px solid var(--border);">
+              <span>Clear Plus Renewal</span><span style="color:var(--muted);">Oct 20</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;padding:8px 0;">
+              <span>Equinox Credit</span><span style="color:var(--muted);">Oct 25</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN 3: MY CARDS
+══════════════════════════════════════════════ -->
+<div id="screen-cards" class="screen">
+  <div class="app-shell">
+    <aside>
+      <div class="logo"><h1>Rewards<br>Tracker</h1><p>The Editorial Curator</p></div>
+      <nav>
+        <a href="#" onclick="showScreen('dashboard');return false;"><span class="material-symbols-outlined">dashboard</span>Dashboard</a>
+        <a href="#" class="active"><span class="material-symbols-outlined">credit_card</span>My Cards</a>
+        <a href="#" onclick="showScreen('calendar');return false;"><span class="material-symbols-outlined">calendar_today</span>Calendar</a>
+        <a href="#"><span class="material-symbols-outlined">support_agent</span>Concierge</a>
+      </nav>
+      <div class="user-chip"><div class="avatar">Z</div><div><div class="name">Zubair</div><div class="tier">Elite Member</div></div></div>
+    </aside>
+    <main>
+      <div class="topbar">
+        <div class="topbar-search">
+          <span class="material-symbols-outlined">search</span>
+          <input placeholder="Search cards…" type="text"/>
+        </div>
+        <div class="topbar-actions">
+          <button><span class="material-symbols-outlined">notifications</span></button>
+        </div>
+      </div>
+      <div class="section-header" style="margin-bottom:28px;">
+        <h2>My Portfolio</h2>
+        <div class="line"></div>
+        <a href="#" onclick="showScreen('add-card');return false;">+ Add Card</a>
+      </div>
+      <p style="font-size:14px;color:var(--muted);margin-bottom:32px;">A curated overview of your premium financial instruments and their associated privileges.</p>
+
+      <div class="portfolio-grid">
+        <!-- Amex Platinum -->
+        <div class="portfolio-card">
+          <div class="pc-banner pc-banner-platinum">
+            <div>
+              <div class="pc-card-name">Amex Platinum</div>
+              <div class="pc-card-last">·· 1007</div>
+            </div>
+          </div>
+          <div class="pc-body">
+            <div class="pc-stats">
+              <div class="pc-stat"><div class="v">9</div><div class="l">Benefits</div></div>
+              <div class="pc-stat"><div class="v">$695</div><div class="l">Ann. Fee</div></div>
+              <div class="pc-stat"><div class="v">$5.4k</div><div class="l">Value</div></div>
+            </div>
+            <div class="pc-benefits">
+              <span class="cat-pill cat-travel">Travel</span>
+              <span class="cat-pill cat-dining">Dining</span>
+              <span class="cat-pill cat-fitness">Fitness</span>
+              <span class="cat-pill cat-entertain">Entertainment</span>
+            </div>
+            <button class="pc-btn">View Details</button>
+          </div>
+        </div>
+
+        <!-- Chase Sapphire Reserve -->
+        <div class="portfolio-card">
+          <div class="pc-banner pc-banner-sapphire">
+            <div>
+              <div class="pc-card-name">Chase Sapphire Reserve</div>
+              <div class="pc-card-last">·· 4521</div>
+            </div>
+          </div>
+          <div class="pc-body">
+            <div class="pc-stats">
+              <div class="pc-stat"><div class="v">5</div><div class="l">Benefits</div></div>
+              <div class="pc-stat"><div class="v">$550</div><div class="l">Ann. Fee</div></div>
+              <div class="pc-stat"><div class="v">$1.5k</div><div class="l">Value</div></div>
+            </div>
+            <div class="pc-benefits">
+              <span class="cat-pill cat-travel">Travel</span>
+              <span class="cat-pill cat-dining">Dining</span>
+              <span class="cat-pill cat-fitness">Fitness</span>
+            </div>
+            <button class="pc-btn">View Details</button>
+          </div>
+        </div>
+
+        <!-- Amex Gold -->
+        <div class="portfolio-card">
+          <div class="pc-banner pc-banner-gold">
+            <div>
+              <div class="pc-card-name">Amex Gold</div>
+              <div class="pc-card-last">·· 8832</div>
+            </div>
+          </div>
+          <div class="pc-body">
+            <div class="pc-stats">
+              <div class="pc-stat"><div class="v">4</div><div class="l">Benefits</div></div>
+              <div class="pc-stat"><div class="v">$250</div><div class="l">Ann. Fee</div></div>
+              <div class="pc-stat"><div class="v">$480</div><div class="l">Value</div></div>
+            </div>
+            <div class="pc-benefits">
+              <span class="cat-pill cat-dining">Dining</span>
+              <span class="cat-pill cat-travel">Travel</span>
+            </div>
+            <button class="pc-btn">View Details</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="quote-block" style="margin-top:48px;">
+        <p>"The ability to ignore the noise and focus on the resonance. In the world of rewards, the greatest benefit is time well spent."</p>
+        <cite>— The Curator's Manifesto</cite>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN 4: BENEFIT DETAIL
+══════════════════════════════════════════════ -->
+<div id="screen-benefit-detail" class="screen" style="display:none;flex-direction:column;">
+  <div class="app-shell">
+    <aside>
+      <div class="logo"><h1>Rewards<br>Tracker</h1><p>The Editorial Curator</p></div>
+      <nav>
+        <a href="#" onclick="showScreen('dashboard');return false;"><span class="material-symbols-outlined">dashboard</span>Dashboard</a>
+        <a href="#" onclick="showScreen('cards');return false;"><span class="material-symbols-outlined">credit_card</span>My Cards</a>
+        <a href="#" onclick="showScreen('calendar');return false;"><span class="material-symbols-outlined">calendar_today</span>Calendar</a>
+        <a href="#"><span class="material-symbols-outlined">support_agent</span>Concierge</a>
+      </nav>
+      <div class="user-chip"><div class="avatar">Z</div><div><div class="name">Zubair</div><div class="tier">Elite Member</div></div></div>
+    </aside>
+    <div style="flex:1;">
+      <div class="detail-screen">
+        <a href="#" class="back-link" onclick="showScreen('dashboard');return false;">
+          <span class="material-symbols-outlined" style="font-size:16px;">arrow_back</span> Back to Dashboard
+        </a>
+
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px;">
+          <span class="cat-pill cat-travel">Travel</span>
+          <span style="font-size:12px;color:var(--muted);">Amex Platinum</span>
+        </div>
+
+        <div class="bd-status-bar bd-active">
+          <span class="material-symbols-outlined" style="font-size:18px;">check_circle</span>
+          <span style="font-size:13px;font-weight:500;">Active — Expires Oct 31, 2025</span>
+        </div>
+
+        <div class="bd-hero">
+          <div class="label">Current Balance</div>
+          <div class="amount">$15.00</div>
+          <div class="desc">Your monthly Uber Cash benefit from the American Express Platinum Card.</div>
+        </div>
+
+        <div class="card" style="margin-bottom:24px;">
+          <div class="detail-rows">
+            <div class="detail-row">
+              <span class="dr-label">Card</span>
+              <span class="dr-value">Amex Platinum ·· 1007</span>
+            </div>
+            <div class="detail-row">
+              <span class="dr-label">Period</span>
+              <span class="dr-value">October 2025</span>
+            </div>
+            <div class="detail-row">
+              <span class="dr-label">Resets</span>
+              <span class="dr-value">Monthly · 1st of month</span>
+            </div>
+            <div class="detail-row">
+              <span class="dr-label">Reminder set</span>
+              <span class="dr-value">Oct 28, 2025</span>
+            </div>
+            <div class="detail-row">
+              <span class="dr-label">Days remaining</span>
+              <span class="dr-value" style="color:var(--urgent);font-weight:600;">3 days</span>
+            </div>
+            <div class="detail-row">
+              <span class="dr-label">Annual value</span>
+              <span class="dr-value">$180.00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="curator-note" style="margin-bottom:24px;">
+          <span class="material-symbols-outlined icon">auto_awesome</span>
+          <div>
+            <div class="title">Curator's Recommendation</div>
+            <p>Uber Cash credits do not roll over. The Curator recommends using this credit for a morning commute or a dinner pickup to ensure no value is lost.</p>
+          </div>
+        </div>
+
+        <div class="action-buttons">
+          <button class="action-btn action-primary">
+            <span class="material-symbols-outlined" style="font-size:16px;vertical-align:middle;margin-right:4px;">check</span>Mark as Used
+          </button>
+          <button class="action-btn action-ghost">Snooze 3 Days</button>
+          <button class="action-btn action-ghost">Snooze 7 Days</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     SCREEN 5: ADD CARD
+══════════════════════════════════════════════ -->
+<div id="screen-add-card" class="screen" style="display:none;flex-direction:column;">
+  <div class="app-shell">
+    <aside>
+      <div class="logo"><h1>Rewards<br>Tracker</h1><p>The Editorial Curator</p></div>
+      <nav>
+        <a href="#" onclick="showScreen('dashboard');return false;"><span class="material-symbols-outlined">dashboard</span>Dashboard</a>
+        <a href="#" onclick="showScreen('cards');return false;"><span class="material-symbols-outlined">credit_card</span>My Cards</a>
+        <a href="#" onclick="showScreen('calendar');return false;"><span class="material-symbols-outlined">calendar_today</span>Calendar</a>
+        <a href="#"><span class="material-symbols-outlined">support_agent</span>Concierge</a>
+      </nav>
+      <div class="user-chip"><div class="avatar">Z</div><div><div class="name">Zubair</div><div class="tier">Elite Member</div></div></div>
+    </aside>
+    <main>
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:8px;">Acquisition Gallery</div>
+      <div class="section-header" style="margin-bottom:8px;">
+        <h2>Curated Financial Instruments</h2>
+      </div>
+      <p style="font-size:14px;color:var(--muted);margin-bottom:28px;">A bespoke collection of premium credit assets for the discerning traveller.</p>
+
+      <div class="add-card-layout">
+        <!-- Left: search + catalog -->
+        <div>
+          <div class="search-bar">
+            <span class="material-symbols-outlined" style="color:var(--muted);font-size:18px;">search</span>
+            <input placeholder="Find your card…" type="text"/>
+          </div>
+          <div class="filter-pills">
+            <div class="filter-pill active">All</div>
+            <div class="filter-pill">Premium</div>
+            <div class="filter-pill">Travel</div>
+            <div class="filter-pill">Dining</div>
+            <div class="filter-pill">Cash Back</div>
+          </div>
+          <div class="card-catalog">
+            <div class="catalog-item selected">
+              <div class="ci-banner" style="background:linear-gradient(135deg,#2D2D2D,#5A5A5A);">
+                <span style="font-family:'Playfair Display',serif;color:#E8E8E8;font-size:15px;font-weight:600;">Amex Platinum</span>
+              </div>
+              <div class="ci-body">
+                <div class="ci-name">American Express Platinum</div>
+                <div class="ci-fee">$695 annual fee · 9 benefits</div>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;">
+                  <span class="cat-pill cat-travel">Travel</span>
+                  <span class="cat-pill cat-fitness">Fitness</span>
+                  <span class="cat-pill cat-entertain">Entertainment</span>
+                </div>
+              </div>
+            </div>
+            <div class="catalog-item">
+              <div class="ci-banner" style="background:linear-gradient(135deg,#0F2B5B,#1D4ED8);">
+                <span style="font-family:'Playfair Display',serif;color:#fff;font-size:15px;font-weight:600;">Chase Sapphire</span>
+              </div>
+              <div class="ci-body">
+                <div class="ci-name">Chase Sapphire Reserve</div>
+                <div class="ci-fee">$550 annual fee · 5 benefits</div>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;">
+                  <span class="cat-pill cat-travel">Travel</span>
+                  <span class="cat-pill cat-dining">Dining</span>
+                </div>
+              </div>
+            </div>
+            <div class="catalog-item">
+              <div class="ci-banner" style="background:linear-gradient(135deg,#92400E,#D97706,#FCD34D);">
+                <span style="font-family:'Playfair Display',serif;color:#fff;font-size:15px;font-weight:600;">Amex Gold</span>
+              </div>
+              <div class="ci-body">
+                <div class="ci-name">American Express Gold</div>
+                <div class="ci-fee">$250 annual fee · 4 benefits</div>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;">
+                  <span class="cat-pill cat-dining">Dining</span>
+                  <span class="cat-pill cat-travel">Travel</span>
+                </div>
+              </div>
+            </div>
+            <div class="catalog-item">
+              <div class="ci-banner" style="background:linear-gradient(135deg,#1E293B,#334155);">
+                <span style="font-family:'Playfair Display',serif;color:#fff;font-size:15px;font-weight:600;">Venture X</span>
+              </div>
+              <div class="ci-body">
+                <div class="ci-name">Capital One Venture X</div>
+                <div class="ci-fee">$395 annual fee · 6 benefits</div>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;">
+                  <span class="cat-pill cat-travel">Travel</span>
+                  <span class="cat-pill cat-hotel">Hotel</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: spec form -->
+        <div>
+          <div class="spec-form">
+            <h3>Card Specifications</h3>
+            <div style="background:linear-gradient(135deg,#2D2D2D,#5A5A5A);border-radius:10px;padding:20px;margin-bottom:20px;">
+              <div style="font-family:'Playfair Display',serif;color:#E8E8E8;font-size:20px;font-weight:600;margin-bottom:4px;">Amex Platinum</div>
+              <div style="font-size:12px;color:rgba(255,255,255,.6);">The definitive standard for global travel</div>
+            </div>
+            <div class="form-field">
+              <label>Last 4 Digits</label>
+              <input placeholder="0000" maxlength="4" type="text"/>
+            </div>
+            <div class="form-field">
+              <label>Card Open Date</label>
+              <input type="date"/>
+            </div>
+            <div class="form-field">
+              <label>Primary Use Case</label>
+              <select>
+                <option>Luxury Travel</option>
+                <option>Business Travel</option>
+                <option>Dining & Lifestyle</option>
+                <option>General Rewards</option>
+              </select>
+            </div>
+            <button class="save-btn" style="letter-spacing:.06em;">SECURE TO WALLET</button>
+
+            <!-- Benefits preview -->
+            <div class="benefit-list-preview">
+              <div style="font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-top:20px;margin-bottom:12px;">Benefits Included</div>
+              <div class="benefit-freq-group">
+                <div class="freq-label">Monthly</div>
+                <div class="benefit-item-small"><span>Uber Cash</span><span class="bval-small">$15/mo</span></div>
+                <div class="benefit-item-small"><span>Digital Entertainment</span><span class="bval-small">$20/mo</span></div>
+                <div class="benefit-item-small"><span>Walmart+ Membership</span><span class="bval-small">$12.95/mo</span></div>
+              </div>
+              <div class="benefit-freq-group">
+                <div class="freq-label">Semi-Annual</div>
+                <div class="benefit-item-small"><span>Saks Fifth Avenue</span><span class="bval-small">$50 × 2</span></div>
+              </div>
+              <div class="benefit-freq-group">
+                <div class="freq-label">Annual</div>
+                <div class="benefit-item-small"><span>Airline Fee Credit</span><span class="bval-small">$200</span></div>
+                <div class="benefit-item-small"><span>Hotel Collection Credit</span><span class="bval-small">$200</span></div>
+                <div class="benefit-item-small"><span>CLEAR Plus</span><span class="bval-small">$189</span></div>
+                <div class="benefit-item-small"><span>Equinox Credit</span><span class="bval-small">$300</span></div>
+                <div class="benefit-item-small"><span>Resy Credit</span><span class="bval-small">$100</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     MOBILE SCREENS (phone frame wrapper)
+══════════════════════════════════════════════ -->
+<style>
+  .mobile-stage {
+    background: #E8E4DE; min-height: calc(100vh - 38px);
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 40px 24px; gap: 32px; flex-wrap: wrap;
+  }
+  .phone {
+    width: 390px; height: 844px; background: var(--bg);
+    border-radius: 44px; overflow: hidden; position: relative;
+    box-shadow: 0 32px 80px rgba(0,0,0,.22), 0 0 0 1px rgba(0,0,0,.08);
+    flex-shrink: 0;
+  }
+  .phone-inner { height: 100%; overflow-y: auto; overflow-x: hidden; }
+  .phone-inner::-webkit-scrollbar { display: none; }
+
+  /* Mobile status bar */
+  .status-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 28px 0; font-size: 12px; font-weight: 600;
+    position: sticky; top: 0; background: var(--bg); z-index: 10;
+  }
+
+  /* Mobile top header */
+  .m-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px 12px; background: var(--bg);
+  }
+  .m-header .logo-sm { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 600; }
+  .m-header .logo-sub { font-size: 9px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  .m-header-actions { display: flex; gap: 12px; color: var(--muted); }
+
+  /* Mobile content */
+  .m-content { padding: 0 20px 100px; }
+
+  /* Mobile greeting */
+  .m-greeting { margin-bottom: 20px; }
+  .m-greeting h2 { font-family: 'Playfair Display', serif; font-size: 26px; line-height: 1.15; margin-bottom: 4px; }
+  .m-greeting p  { font-size: 13px; color: var(--muted); }
+
+  /* Mobile ring */
+  .m-ring-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+    padding: 24px 20px; margin-bottom: 16px; text-align: center;
+  }
+  .m-ring-wrap { position: relative; width: 140px; height: 140px; margin: 0 auto 14px; }
+  .m-ring-wrap svg { transform: rotate(-90deg); }
+  .m-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .m-ring-center .m-label { font-size: 9px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  .m-ring-center .m-amount { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; }
+  .m-ring-center .m-sub { font-size: 10px; color: var(--muted); }
+  .m-cat-pills { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+
+  /* Mobile stats row */
+  .m-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .m-stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 10px; text-align: center; }
+  .m-stat .v { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 600; }
+  .m-stat .l { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 1px; }
+
+  /* Mobile section header */
+  .m-section { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; margin-top: 22px; }
+  .m-section h3 { font-family: 'Playfair Display', serif; font-size: 18px; }
+  .m-section a  { font-size: 11px; color: var(--gold); text-decoration: none; }
+
+  /* Mobile benefit chip */
+  .m-chip {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; margin-bottom: 8px;
+  }
+  .m-chip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .m-chip-info .cn { font-size: 13px; font-weight: 500; }
+  .m-chip-info .cc { font-size: 11px; color: var(--muted); }
+  .m-chip-right { margin-left: auto; text-align: right; }
+  .m-chip-right .val { font-family: 'Playfair Display', serif; font-size: 14px; font-weight: 600; color: var(--gold); }
+  .m-chip-right .days { font-size: 10px; padding: 2px 7px; border-radius: 20px; margin-top: 3px; display: inline-block; }
+
+  /* Mobile wallet card */
+  .m-wallet-card {
+    border-radius: 16px; padding: 18px; margin-bottom: 12px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+  }
+  .m-wallet-card .cn { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 600; }
+  .m-wallet-card .cl { font-size: 10px; opacity: .6; margin-top: 2px; }
+  .m-wallet-card .cb { font-size: 10px; background: rgba(255,255,255,.15); padding: 2px 8px; border-radius: 20px; }
+
+  /* Mobile curator note */
+  .m-curator {
+    background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 12px;
+    padding: 12px 14px; display: flex; gap: 10px; margin-bottom: 16px;
+  }
+  .m-curator .title { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--gold); font-weight: 600; margin-bottom: 3px; }
+  .m-curator p { font-size: 12px; color: #78350F; line-height: 1.5; }
+
+  /* Bottom tab bar */
+  .m-tab-bar {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: rgba(250,250,249,.92); backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    display: flex; padding: 10px 0 28px;
+  }
+  .m-tab {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 9px; color: var(--muted); cursor: pointer; padding-top: 4px;
+    text-transform: uppercase; letter-spacing: .04em;
+  }
+  .m-tab.active { color: var(--gold); }
+  .m-tab .material-symbols-outlined { font-size: 20px; }
+  .m-tab.active .material-symbols-outlined { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+
+  /* Mobile calendar */
+  .m-cal-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
+  .m-cal-dh { background: var(--sidebar); padding: 7px 0; text-align: center; font-size: 9px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .m-cal-day { background: var(--surface); padding: 6px 4px 5px; min-height: 44px; cursor: pointer; }
+  .m-cal-day.today { background: var(--gold-bg); }
+  .m-cal-day.selected { background: var(--text); }
+  .m-cal-day.selected .dn { color: #fff; }
+  .m-cal-day.other .dn { color: #C8C5BF; }
+  .dn { font-size: 11px; font-weight: 500; margin-bottom: 3px; }
+  .m-dots { display: flex; gap: 2px; flex-wrap: wrap; }
+  .m-dot { width: 5px; height: 5px; border-radius: 50%; }
+
+  /* Mobile benefit detail */
+  .m-bd-back { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); padding: 16px 20px 0; }
+  .m-bd-content { padding: 20px; }
+  .m-bd-status { border-radius: 10px; padding: 10px 16px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; margin-bottom: 20px; }
+  .m-bd-amount { font-family: 'Playfair Display', serif; font-size: 44px; font-weight: 700; line-height: 1; margin-bottom: 6px; }
+  .m-bd-desc { font-size: 13px; color: var(--muted); margin-bottom: 24px; line-height: 1.5; }
+  .m-detail-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .m-detail-row:last-child { border-bottom: none; }
+  .m-detail-row .dl { color: var(--muted); }
+  .m-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
+  .m-action-btn { width: 100%; padding: 14px; border-radius: 12px; font-size: 14px; font-weight: 500; cursor: pointer; border: 1px solid; text-align: center; font-family: 'Playfair Display', serif; }
+  .m-action-primary { background: var(--text); color: #fff; border-color: var(--text); }
+  .m-action-ghost { background: transparent; color: var(--muted); border-color: var(--border); }
+</style>
+
+<!-- MOBILE: Dashboard -->
+<div id="screen-mobile-dashboard" class="screen" style="display:none;background:#E8E4DE;">
+  <div class="mobile-stage">
+    <div>
+      <p style="text-align:center;font-size:11px;color:#78716C;margin-bottom:16px;text-transform:uppercase;letter-spacing:.08em;">iPhone 15 Pro · 390px</p>
+      <div class="phone">
+        <div class="phone-inner">
+          <div class="status-bar"><span>9:41</span><span style="display:flex;gap:4px;align-items:center;font-size:11px;">▐▐▐ ◈ ▮</span></div>
+          <div class="m-header">
+            <div><div class="logo-sm">Rewards Tracker</div><div class="logo-sub">The Editorial Curator</div></div>
+            <div class="m-header-actions">
+              <span class="material-symbols-outlined" style="font-size:20px;">notifications</span>
+              <span class="material-symbols-outlined" style="font-size:20px;">settings</span>
+            </div>
+          </div>
+
+          <div class="m-content">
+            <div class="m-greeting">
+              <div style="font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:6px;">Member Dashboard</div>
+              <h2 style="font-style:italic;font-size:30px;line-height:1.1;">A legacy of<br><em>refined</em><br>accumulation.</h2>
+              <p style="margin-top:8px;">2 benefits expiring soon</p>
+            </div>
+
+            <!-- Ring card -->
+            <div class="m-ring-card">
+              <div class="m-ring-wrap">
+                <svg width="140" height="140" viewBox="0 0 140 140">
+                  <circle cx="70" cy="70" r="54" fill="none" stroke="#E2DDD6" stroke-width="12"/>
+                  <circle cx="70" cy="70" r="54" fill="none" stroke="#1D4ED8" stroke-width="12"
+                    stroke-dasharray="102 339.3" stroke-dashoffset="0" opacity=".85"/>
+                  <circle cx="70" cy="70" r="54" fill="none" stroke="#B45309" stroke-width="12"
+                    stroke-dasharray="75 339.3" stroke-dashoffset="-102" opacity=".85"/>
+                  <circle cx="70" cy="70" r="54" fill="none" stroke="#166534" stroke-width="12"
+                    stroke-dasharray="41 339.3" stroke-dashoffset="-177" opacity=".85"/>
+                  <circle cx="70" cy="70" r="54" fill="none" stroke="#6D28D9" stroke-width="12"
+                    stroke-dasharray="34 339.3" stroke-dashoffset="-218" opacity=".85"/>
+                  <circle cx="70" cy="70" r="54" fill="none" stroke="#E2DDD6" stroke-width="12"
+                    stroke-dasharray="87.3 339.3" stroke-dashoffset="-252" opacity=".5"/>
+                </svg>
+                <div class="m-ring-center">
+                  <div class="m-label">Captured</div>
+                  <div class="m-amount">$9,840</div>
+                  <div class="m-sub">of $13,200</div>
+                </div>
+              </div>
+              <div class="m-cat-pills">
+                <span class="cat-pill cat-travel" style="font-size:10px;">Travel</span>
+                <span class="cat-pill cat-dining" style="font-size:10px;">Dining</span>
+                <span class="cat-pill cat-fitness" style="font-size:10px;">Fitness</span>
+                <span class="cat-pill cat-entertain" style="font-size:10px;">Entertainment</span>
+              </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="m-stats">
+              <div class="m-stat"><div class="v">3</div><div class="l">Cards</div></div>
+              <div class="m-stat"><div class="v">18</div><div class="l">Benefits</div></div>
+              <div class="m-stat"><div class="v">74%</div><div class="l">Captured</div></div>
+            </div>
+
+            <!-- Curator note -->
+            <div class="m-curator">
+              <span class="material-symbols-outlined" style="color:var(--gold);font-size:16px;flex-shrink:0;margin-top:1px;">auto_awesome</span>
+              <div>
+                <div class="title">Curator's Insight</div>
+                <p>Uber Cash resets in 3 days. Use it for a commute or dinner pickup before Oct 31.</p>
+              </div>
+            </div>
+
+            <!-- Expiring soon -->
+            <div class="m-section">
+              <h3>Expiring Soon</h3>
+              <a href="#">View all →</a>
+            </div>
+            <div class="m-chip">
+              <div class="m-chip-dot" style="background:var(--travel)"></div>
+              <div class="m-chip-info"><div class="cn">Uber Cash Credit</div><div class="cc">Amex Platinum</div></div>
+              <div class="m-chip-right"><div class="val">$15</div><div class="days urgent-badge">3d left</div></div>
+            </div>
+            <div class="m-chip">
+              <div class="m-chip-dot" style="background:var(--dining)"></div>
+              <div class="m-chip-info"><div class="cn">DoorDash Credit</div><div class="cc">Chase Sapphire</div></div>
+              <div class="m-chip-right"><div class="val">$5</div><div class="days warn-badge">18d left</div></div>
+            </div>
+            <div class="m-chip">
+              <div class="m-chip-dot" style="background:var(--hotel)"></div>
+              <div class="m-chip-info"><div class="cn">Saks Fifth Avenue</div><div class="cc">Amex Platinum</div></div>
+              <div class="m-chip-right"><div class="val">$50</div><div class="days warn-badge">42d left</div></div>
+            </div>
+
+            <!-- Wallet -->
+            <div class="m-section">
+              <h3>My Wallet</h3>
+              <a href="#">+ Add</a>
+            </div>
+            <div class="m-wallet-card wc-platinum">
+              <div><div class="cn">Amex Platinum</div><div class="cl">·· 1007 · $695/yr</div></div>
+              <span class="cb">9 benefits</span>
+            </div>
+            <div class="m-wallet-card wc-sapphire">
+              <div><div class="cn">Chase Sapphire Reserve</div><div class="cl">·· 4521 · $550/yr</div></div>
+              <span class="cb">5 benefits</span>
+            </div>
+            <div class="m-wallet-card wc-gold">
+              <div><div class="cn">Amex Gold</div><div class="cl">·· 8832 · $250/yr</div></div>
+              <span class="cb">4 benefits</span>
+            </div>
+
+            <div style="margin-top:24px;border-left:2px solid var(--gold);padding:10px 0 10px 16px;">
+              <p style="font-family:'Playfair Display',serif;font-size:14px;font-style:italic;color:var(--text);line-height:1.5;">"True wealth is the ability to ignore the trivial and focus on the experiences that enrich the soul."</p>
+              <cite style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:6px;display:block;">— The Editorial Curator</cite>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom tab bar -->
+        <div class="m-tab-bar">
+          <div class="m-tab active">
+            <span class="material-symbols-outlined">dashboard</span>Portfolio
+          </div>
+          <div class="m-tab">
+            <span class="material-symbols-outlined">star</span>Benefits
+          </div>
+          <div class="m-tab">
+            <span class="material-symbols-outlined">calendar_today</span>Calendar
+          </div>
+          <div class="m-tab">
+            <span class="material-symbols-outlined">support_agent</span>Concierge
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MOBILE: Calendar -->
+<div id="screen-mobile-calendar" class="screen" style="display:none;background:#E8E4DE;">
+  <div class="mobile-stage">
+    <div>
+      <p style="text-align:center;font-size:11px;color:#78716C;margin-bottom:16px;text-transform:uppercase;letter-spacing:.08em;">iPhone 15 Pro · 390px</p>
+      <div class="phone">
+        <div class="phone-inner">
+          <div class="status-bar"><span>9:41</span><span style="display:flex;gap:4px;align-items:center;font-size:11px;">▐▐▐ ◈ ▮</span></div>
+          <div class="m-header">
+            <div><div class="logo-sm">Rewards Tracker</div><div class="logo-sub">The Editorial Curator</div></div>
+            <div class="m-header-actions">
+              <span class="material-symbols-outlined" style="font-size:20px;">notifications</span>
+            </div>
+          </div>
+          <div class="m-content">
+            <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:4px;">
+              <h2 style="font-family:'Playfair Display',serif;font-size:26px;">October 2025</h2>
+              <div style="display:flex;gap:6px;">
+                <button style="background:none;border:1px solid var(--border);border-radius:5px;padding:2px 8px;cursor:pointer;">‹</button>
+                <button style="background:none;border:1px solid var(--border);border-radius:5px;padding:2px 8px;cursor:pointer;">›</button>
+              </div>
+            </div>
+            <p style="font-size:12px;color:var(--muted);margin-bottom:14px;">Your curated benefits schedule.</p>
+
+            <!-- Legend -->
+            <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+              <span style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);"><span style="width:7px;height:7px;border-radius:50%;background:var(--travel);display:inline-block;"></span>Travel</span>
+              <span style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);"><span style="width:7px;height:7px;border-radius:50%;background:var(--dining);display:inline-block;"></span>Dining</span>
+              <span style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);"><span style="width:7px;height:7px;border-radius:50%;background:var(--success);display:inline-block;"></span>Used</span>
+            </div>
+
+            <div class="m-cal-grid">
+              <div class="m-cal-dh">S</div><div class="m-cal-dh">M</div><div class="m-cal-dh">T</div><div class="m-cal-dh">W</div><div class="m-cal-dh">T</div><div class="m-cal-dh">F</div><div class="m-cal-dh">S</div>
+              <div class="m-cal-day other"><div class="dn">28</div></div><div class="m-cal-day other"><div class="dn">29</div></div><div class="m-cal-day other"><div class="dn">30</div></div>
+              <div class="m-cal-day"><div class="dn">1</div></div><div class="m-cal-day"><div class="dn">2</div></div>
+              <div class="m-cal-day"><div class="dn">3</div><div class="m-dots"><span class="m-dot" style="background:var(--dining)"></span></div></div>
+              <div class="m-cal-day"><div class="dn">4</div></div>
+              <div class="m-cal-day"><div class="dn">5</div></div><div class="m-cal-day"><div class="dn">6</div></div>
+              <div class="m-cal-day"><div class="dn">7</div><div class="m-dots"><span class="m-dot" style="background:var(--travel)"></span></div></div>
+              <div class="m-cal-day"><div class="dn">8</div></div>
+              <div class="m-cal-day today"><div class="dn" style="color:var(--gold);font-weight:700;">9</div><div class="m-dots"><span class="m-dot" style="background:var(--travel)"></span><span class="m-dot" style="background:var(--dining)"></span></div></div>
+              <div class="m-cal-day"><div class="dn">10</div></div>
+              <div class="m-cal-day"><div class="dn">11</div><div class="m-dots"><span class="m-dot" style="background:var(--fitness)"></span></div></div>
+              <div class="m-cal-day selected"><div class="dn">12</div></div>
+              <div class="m-cal-day"><div class="dn">13</div></div>
+              <div class="m-cal-day"><div class="dn">14</div><div class="m-dots"><span class="m-dot" style="background:var(--success)"></span></div></div>
+              <div class="m-cal-day"><div class="dn">15</div></div>
+              <div class="m-cal-day"><div class="dn">16</div><div class="m-dots"><span class="m-dot" style="background:var(--hotel)"></span></div></div>
+              <div class="m-cal-day"><div class="dn">17</div></div><div class="m-cal-day"><div class="dn">18</div></div>
+              <div class="m-cal-day"><div class="dn">19</div></div>
+              <div class="m-cal-day"><div class="dn">20</div><div class="m-dots"><span class="m-dot" style="background:var(--travel)"></span></div></div>
+              <div class="m-cal-day"><div class="dn">21</div></div>
+              <div class="m-cal-day"><div class="dn">22</div><div class="m-dots"><span class="m-dot" style="background:var(--dining)"></span><span class="m-dot" style="background:var(--fitness)"></span></div></div>
+              <div class="m-cal-day"><div class="dn">23</div></div><div class="m-cal-day"><div class="dn">24</div></div>
+              <div class="m-cal-day"><div class="dn">25</div><div class="m-dots"><span class="m-dot" style="background:var(--entertain)"></span></div></div>
+              <div class="m-cal-day"><div class="dn">26</div></div><div class="m-cal-day"><div class="dn">27</div></div>
+              <div class="m-cal-day"><div class="dn">28</div><div class="m-dots"><span class="m-dot" style="background:var(--travel)"></span></div></div>
+              <div class="m-cal-day"><div class="dn">29</div></div>
+              <div class="m-cal-day"><div class="dn">30</div><div class="m-dots"><span class="m-dot" style="background:var(--dining)"></span></div></div>
+              <div class="m-cal-day"><div class="dn">31</div></div>
+              <div class="m-cal-day other"><div class="dn">1</div></div>
+            </div>
+
+            <!-- Selected day detail — slides up like bottom sheet -->
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;margin-bottom:16px;">
+              <div style="font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:8px;">Sunday, Oct 12</div>
+              <div class="benefit-row" style="background:var(--bg);">
+                <div class="benefit-row-top">
+                  <div>
+                    <span class="cat-pill cat-travel" style="margin-bottom:5px;display:inline-flex;font-size:10px;">Travel</span>
+                    <div class="bname">Uber Cash Benefit</div>
+                    <div class="bcard">Amex Gold · Monthly</div>
+                  </div>
+                  <div class="bval">$15</div>
+                </div>
+                <div class="btn-row">
+                  <button class="btn-sm btn-primary">Mark as Used</button>
+                  <button class="btn-sm btn-ghost">Snooze</button>
+                </div>
+              </div>
+              <div class="benefit-row" style="background:var(--bg);margin-top:8px;">
+                <div class="benefit-row-top">
+                  <div>
+                    <span class="cat-pill cat-dining" style="margin-bottom:5px;display:inline-flex;font-size:10px;">Dining</span>
+                    <div class="bname">DoorDash Credit</div>
+                    <div class="bcard">Chase Sapphire · Monthly</div>
+                  </div>
+                  <div class="bval">$5</div>
+                </div>
+                <div class="btn-row">
+                  <button class="btn-sm btn-primary">Mark as Used</button>
+                  <button class="btn-sm btn-ghost">Snooze</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="m-curator">
+              <span class="material-symbols-outlined" style="color:var(--gold);font-size:16px;flex-shrink:0;margin-top:1px;">auto_awesome</span>
+              <div>
+                <div class="title">Curator's Note</div>
+                <p>Oct 31 is your Uber Cash deadline. Consider using both credits during the same outing.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="m-tab-bar">
+          <div class="m-tab"><span class="material-symbols-outlined">dashboard</span>Home</div>
+          <div class="m-tab"><span class="material-symbols-outlined">credit_card</span>Cards</div>
+          <div class="m-tab active"><span class="material-symbols-outlined">calendar_today</span>Calendar</div>
+          <div class="m-tab"><span class="material-symbols-outlined">support_agent</span>Concierge</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MOBILE: Benefit Detail -->
+<div id="screen-mobile-benefit" class="screen" style="display:none;background:#E8E4DE;">
+  <div class="mobile-stage">
+    <div>
+      <p style="text-align:center;font-size:11px;color:#78716C;margin-bottom:16px;text-transform:uppercase;letter-spacing:.08em;">iPhone 15 Pro · 390px</p>
+      <div class="phone">
+        <div class="phone-inner">
+          <div class="status-bar"><span>9:41</span><span style="display:flex;gap:4px;align-items:center;font-size:11px;">▐▐▐ ◈ ▮</span></div>
+          <div class="m-bd-back">
+            <span class="material-symbols-outlined" style="font-size:16px;">arrow_back</span> Back to Calendar
+          </div>
+          <div class="m-bd-content">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+              <span class="cat-pill cat-travel">Travel</span>
+              <span style="font-size:12px;color:var(--muted);">Amex Platinum</span>
+            </div>
+            <div class="m-bd-status bd-active">
+              <span class="material-symbols-outlined" style="font-size:16px;">check_circle</span>
+              Active — Expires Oct 31, 2025
+            </div>
+            <div style="font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-bottom:4px;">Current Balance</div>
+            <div class="m-bd-amount">$15.00</div>
+            <div class="m-bd-desc">Your monthly Uber Cash benefit from the American Express Platinum Card.</div>
+
+            <div class="card" style="margin-bottom:18px;padding:16px;">
+              <div class="m-detail-row"><span class="dl">Card</span><span style="font-weight:500;">Amex Platinum ·· 1007</span></div>
+              <div class="m-detail-row"><span class="dl">Period</span><span style="font-weight:500;">October 2025</span></div>
+              <div class="m-detail-row"><span class="dl">Resets</span><span style="font-weight:500;">Monthly</span></div>
+              <div class="m-detail-row"><span class="dl">Days remaining</span><span style="font-weight:600;color:var(--urgent);">3 days</span></div>
+              <div class="m-detail-row"><span class="dl">Annual value</span><span style="font-weight:500;">$180.00</span></div>
+            </div>
+
+            <div class="m-curator" style="margin-bottom:18px;">
+              <span class="material-symbols-outlined" style="color:var(--gold);font-size:16px;flex-shrink:0;margin-top:1px;">auto_awesome</span>
+              <div>
+                <div class="title">Curator's Recommendation</div>
+                <p>Uber Cash credits do not roll over. Use this for a morning commute or dinner pickup before Oct 31.</p>
+              </div>
+            </div>
+
+            <div class="m-actions">
+              <button class="m-action-btn m-action-primary">
+                <span class="material-symbols-outlined" style="font-size:16px;vertical-align:middle;margin-right:4px;">check</span>Mark as Used
+              </button>
+              <div style="display:flex;gap:10px;">
+                <button class="m-action-btn m-action-ghost" style="flex:1;">Snooze 3 Days</button>
+                <button class="m-action-btn m-action-ghost" style="flex:1;">Snooze 7 Days</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="m-tab-bar">
+          <div class="m-tab"><span class="material-symbols-outlined">dashboard</span>Home</div>
+          <div class="m-tab"><span class="material-symbols-outlined">credit_card</span>Cards</div>
+          <div class="m-tab active"><span class="material-symbols-outlined">calendar_today</span>Calendar</div>
+          <div class="m-tab"><span class="material-symbols-outlined">support_agent</span>Concierge</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => {
+    s.style.display = 'none';
+    s.classList.remove('active');
+  });
+  document.querySelectorAll('.sw-btn').forEach(b => b.classList.remove('active'));
+
+  const screen = document.getElementById('screen-' + name);
+  if (screen) {
+    screen.style.display = 'flex';
+    screen.classList.add('active');
+  }
+
+  const map = {
+    'dashboard': 0, 'calendar': 1, 'cards': 2,
+    'benefit-detail': 3, 'add-card': 4,
+    'mobile-dashboard': 5, 'mobile-calendar': 6, 'mobile-benefit': 7
+  };
+  const btns = document.querySelectorAll('.sw-btn');
+  if (map[name] !== undefined && btns[map[name]]) {
+    btns[map[name]].classList.add('active');
+  }
+}
+
+// Init
+document.getElementById('screen-dashboard').style.display = 'flex';
+</script>
+</body>
+</html>
